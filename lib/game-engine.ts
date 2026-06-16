@@ -56,6 +56,7 @@ export function clamp(value: number, min: number, max: number) {
 export function createInitialProgress(now = new Date().toISOString()): GameProgress {
   return {
     ...EMPTY_PROGRESS,
+    clawPosition: { x: 50, y: 18 },
     prizes: createPrizeRack(now),
     updatedAt: now,
   };
@@ -80,13 +81,11 @@ export function attemptGrab(prizes: Prize[], clawPosition: ClawPosition): GrabRe
 
   const ranked = availablePrizes
     .map((prize) => {
-      const xDistance = prize.x - clawPosition.x;
-      const yDistance = (prize.y - clawPosition.y) * 0.62;
-      const distance = Math.hypot(xDistance, yDistance);
+      const distance = Math.abs(prize.x - clawPosition.x);
       return {
         prize,
         distance,
-        accuracy: clamp(1 - distance / 22, 0, 1),
+        accuracy: clamp(1 - distance / 18, 0, 1),
       };
     })
     .sort((a, b) => a.distance - b.distance);

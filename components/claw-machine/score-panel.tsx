@@ -11,7 +11,20 @@ import {
   useSortable,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { Gift, GripVertical, Play, RotateCcw, Sparkles, Star, Timer, Trophy, Volume2, VolumeX } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Gift,
+  GripVertical,
+  Play,
+  RotateCcw,
+  Sparkles,
+  Star,
+  Timer,
+  Trophy,
+  Volume2,
+  VolumeX,
+} from "lucide-react";
 import { formatPoints } from "@/lib/scoring";
 import type { CollectedPrize, GameSession, GameState, PrizeKind } from "@/types/game";
 
@@ -24,6 +37,8 @@ type ScorePanelProps = {
   session: GameSession;
   collectedPrizes: CollectedPrize[];
   onGrab: () => void;
+  onMoveLeft: () => void;
+  onMoveRight: () => void;
   onToggleSound: () => void;
   onResetProgress: () => void;
   onRestartSession: () => void;
@@ -54,6 +69,8 @@ export function ScorePanel({
   session,
   collectedPrizes,
   onGrab,
+  onMoveLeft,
+  onMoveRight,
   onToggleSound,
   onResetProgress,
   onRestartSession,
@@ -97,6 +114,7 @@ export function ScorePanel({
       onReorderCollected(arrayMove(collectedPrizes, oldIndex, newIndex));
     }
   };
+  const inputDisabled = gameState === "grabbing" || gameState === "success" || gameState === "failure";
 
   return (
     <aside className="flex flex-col gap-4">
@@ -115,12 +133,44 @@ export function ScorePanel({
         <button
           type="button"
           onClick={onGrab}
-          disabled={gameState === "grabbing" || gameState === "success" || gameState === "failure"}
+          disabled={inputDisabled}
           className="mt-5 flex h-12 w-full items-center justify-center gap-2 rounded-md border-2 border-zinc-950 bg-rose-500 px-4 text-sm font-black uppercase tracking-[0.18em] text-white shadow-[0_5px_0_#18181b] transition hover:-translate-y-0.5 hover:shadow-[0_7px_0_#18181b] disabled:translate-y-1 disabled:cursor-not-allowed disabled:bg-zinc-400 disabled:shadow-none"
         >
           <Play className="h-5 w-5" />
           Drop Claw
         </button>
+
+        <div className="mt-3 grid grid-cols-[1fr_1.25fr_1fr] gap-2">
+          <button
+            type="button"
+            onClick={onMoveLeft}
+            disabled={inputDisabled}
+            className="grid h-11 place-items-center rounded-md border-2 border-zinc-900 bg-cyan-300 text-zinc-950 transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:bg-zinc-300"
+            aria-label="Move left"
+            title="Move left"
+          >
+            <ArrowLeft className="h-5 w-5" />
+          </button>
+          <button
+            type="button"
+            onClick={onGrab}
+            disabled={inputDisabled}
+            className="flex h-11 items-center justify-center gap-2 rounded-md border-2 border-zinc-900 bg-amber-300 px-3 text-xs font-black uppercase tracking-[0.14em] text-zinc-950 transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:bg-zinc-300"
+          >
+            <Play className="h-4 w-4" />
+            Drop
+          </button>
+          <button
+            type="button"
+            onClick={onMoveRight}
+            disabled={inputDisabled}
+            className="grid h-11 place-items-center rounded-md border-2 border-zinc-900 bg-cyan-300 text-zinc-950 transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:bg-zinc-300"
+            aria-label="Move right"
+            title="Move right"
+          >
+            <ArrowRight className="h-5 w-5" />
+          </button>
+        </div>
       </div>
 
       <div className="grid grid-cols-2 gap-3">

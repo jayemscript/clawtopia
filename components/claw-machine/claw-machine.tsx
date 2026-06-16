@@ -1,16 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  DndContext,
-  DragEndEvent,
-  DragStartEvent,
-  KeyboardSensor,
-  PointerSensor,
-  useSensor,
-  useSensors,
-} from "@dnd-kit/core";
-import { restrictToParentElement } from "@dnd-kit/modifiers";
 import { GameBoard } from "@/components/claw-machine/game-board";
 import { ScorePanel } from "@/components/claw-machine/score-panel";
 import { attemptGrab, clamp, createInitialProgress, createPrizeRack } from "@/lib/game-engine";
@@ -26,8 +16,10 @@ declare global {
   }
 }
 
+const MOVE_STEP = 5;
+const CLAW_HOME_Y = 18;
+
 export function ClawMachine() {
-  const boardRef = useRef<HTMLDivElement | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
   const [gameState, setGameState] = useState<GameState>("idle");
   const [progress, setProgress, progressHydrated] = useLocalStorage<GameProgress>(
@@ -35,11 +27,6 @@ export function ClawMachine() {
     EMPTY_PROGRESS,
   );
   const { session, sessionHydrated, recordPlay, restartSession } = useGameSession();
-
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
-    useSensor(KeyboardSensor),
-  );
 
   useEffect(() => {
     if (progressHydrated && progress.prizes.length === 0) {
@@ -85,35 +72,29 @@ export function ClawMachine() {
     [progress.soundEnabled],
   );
 
-  const handleDragStart = useCallback((event: DragStartEvent) => {
-    if (event.active.id === "claw") {
-      setGameState("playing");
-    }
-  }, []);
-
-  const handleDragEnd = useCallback(
-    (event: DragEndEvent) => {
-      if (event.active.id !== "claw" || !boardRef.current) {
+  const handleMove = useCallback(
+    (direction: -1 | 1) => {
+      if (!progressHydrated || gameState === "grabbing" || gameState === "success" || gameState === "failure") {
         return;
       }
 
-      const bounds = boardRef.current.getBoundingClientRect();
-      const nextX = clamp(progress.clawPosition.x + (event.delta.x / bounds.width) * 100, 8, 92);
-      const nextY = clamp(progress.clawPosition.y + (event.delta.y / bounds.height) * 100, 12, 58);
       const now = new Date().toISOString();
 
       setProgress((currentProgress) => ({
         ...currentProgress,
-        clawPosition: { x: nextX, y: nextY },
+        clawPosition: {
+          x: clamp(currentProgress.clawPosition.x + MOVE_STEP * direction, 8, 92),
+          y: CLAW_HOME_Y,
+        },
         updatedAt: now,
       }));
       setGameState("playing");
     },
-    [progress.clawPosition.x, progress.clawPosition.y, setProgress],
+    [gameState, progressHydrated, setProgress],
   );
 
   const handleGrab = useCallback(() => {
-    if (!progressHydrated || !sessionHydrated || gameState === "grabbing") {
+    if (!progressHydrated || !sessionHydrated || gameState === "grabbing" || gameState === "success" || gameState === "failure") {
       return;
     }
 
@@ -180,6 +161,33 @@ export function ClawMachine() {
     setProgress,
   ]);
 
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      const target = event.target;
+      const isButtonTarget = target instanceof HTMLButtonElement;
+
+      if (event.key === "a" || event.key === "A" || event.key === "ArrowLeft") {
+        event.preventDefault();
+        handleMove(-1);
+        return;
+      }
+
+      if (event.key === "d" || event.key === "D" || event.key === "ArrowRight") {
+        event.preventDefault();
+        handleMove(1);
+        return;
+      }
+
+      if (event.code === "Space" && !isButtonTarget) {
+        event.preventDefault();
+        handleGrab();
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [handleGrab, handleMove]);
+
   const handleToggleSound = useCallback(() => {
     setProgress((currentProgress) => ({
       ...currentProgress,
@@ -216,7 +224,7 @@ export function ClawMachine() {
             <h1 className="mt-1 text-4xl font-black tracking-normal text-zinc-950 sm:text-5xl">Clawtopia</h1>
           </div>
           <div className="max-w-xl text-sm font-semibold leading-6 text-zinc-600 sm:text-right">
-            Drag the claw into position, drop it over a prize, and build a persistent collection across refreshes.
+            A bright free-play cabinet with persistent scores, session tracking, and a sortable prize shelf.
           </div>
         </header>
 
@@ -226,20 +234,7 @@ export function ClawMachine() {
           </div>
         ) : (
           <div className="grid flex-1 gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
-            <DndContext
-              sensors={sensors}
-              modifiers={[restrictToParentElement]}
-              onDragStart={handleDragStart}
-              onDragEnd={handleDragEnd}
-            >
-              <GameBoard
-                boardRef={boardRef}
-                prizes={progress.prizes}
-                clawPosition={progress.clawPosition}
-                gameState={gameState}
-                disabled={gameState === "grabbing" || gameState === "success" || gameState === "failure"}
-              />
-            </DndContext>
+            <GameBoard prizes={progress.prizes} clawPosition={progress.clawPosition} gameState={gameState} />
 
             <ScorePanel
               totalPoints={progress.totalPoints}
@@ -250,6 +245,8 @@ export function ClawMachine() {
               session={session}
               collectedPrizes={progress.collectedPrizes}
               onGrab={handleGrab}
+              onMoveLeft={() => handleMove(-1)}
+              onMoveRight={() => handleMove(1)}
               onToggleSound={handleToggleSound}
               onResetProgress={handleResetProgress}
               onRestartSession={restartSession}
